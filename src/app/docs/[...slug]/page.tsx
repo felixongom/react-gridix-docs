@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FrameworkSync } from "../../../components/FrameworkSync";
 import { LiveDemo } from "../../../components/LiveDemo";
 import { PrevNext } from "../../../components/PrevNext";
 import { Toc } from "../../../components/Toc";
@@ -38,6 +39,14 @@ export default async function DocPage({ params }: { params: Promise<Params> | Pa
   return (
     <main className="main" id="main">
       <article className="doc">
+        {/* A Vue page switches the framework switch to Vue; a React page says so when Vue is selected (the stylesheet shows it) */}
+        {page.framework === "vue" ? (
+          <FrameworkSync id="vue" />
+        ) : (
+          <p className="fw-note">
+            This page documents <strong>react-gridix</strong>. <Link href="/docs/vue/introduction/">Open the Vue guide</Link> for vue-gridix.
+          </p>
+        )}
         {parent && (
           <p className="crumb">
             <Link href={parent.href}>{parent.title}</Link> / {page.title}

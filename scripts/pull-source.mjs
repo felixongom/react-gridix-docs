@@ -17,6 +17,12 @@ if (!process.argv[2] || !fs.existsSync(path.join(from, "DOCUMENTATION.md"))) {
 const to = path.join(site, "source");
 fs.mkdirSync(to, { recursive: true });
 for (const f of ["DOCUMENTATION.md", "README.md"]) fs.copyFileSync(path.join(from, f), path.join(to, f));
+// The Vue guide: the README of a vue-gridix checkout, given as the second argument (`npm run pull -- ../react-gridix ../vue-gridix`)
+const vueFrom = process.argv[3] ? path.resolve(process.argv[3]) : "";
+if (vueFrom && fs.existsSync(path.join(vueFrom, "README.md"))) {
+  fs.copyFileSync(path.join(vueFrom, "README.md"), path.join(to, "VUE.md"));
+  console.log(`[docs] source/VUE.md refreshed from ${vueFrom}`);
+}
 fs.rmSync(path.join(to, "demo"), { recursive: true, force: true });
 fs.cpSync(path.join(from, "demo"), path.join(to, "demo"), { recursive: true });
 console.log(`[docs] source/ refreshed from ${from}`);

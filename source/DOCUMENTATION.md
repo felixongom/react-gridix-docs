@@ -2306,19 +2306,166 @@ const text = api.current?.getCsv();                                     // the C
 
 | Method | Does |
 | --- | --- |
-| `getCsv(options?)` | Returns the CSV text without downloading it |
-| `exportCsv(options?)` | Downloads a CSV file |
+| `reload()` | Loads the data again: runs `loadRows`, or sends the query again in `serverSide` mode. Returns a promise ([6.33](#633-client-side-loading-skeleton-empty-data)) |
+| `refresh()` | Runs the last query again (`serverSide` only). Use it after your data changed on the server |
+| `getRows(scope?)` | The rows as your own objects: `"filtered"` (default, every row matching search and filters, in the current sort order), `"visible"` (the current page) or `"selected"` |
+| `getCsv(options?)` / `exportCsv(options?)` | The CSV text, or a CSV download |
+| `getJson(options?)` / `exportJson(options?)` | The JSON text (an array of objects), or a `.json` download |
+| `getXlsx(options?)` / `exportXlsx(options?)` | An Excel workbook as a `Blob`, or an `.xlsx` download (both return promises) |
+| `getPdf(options?)` / `exportPdf(options?)` | A PDF as a `Blob`, or a `.pdf` download (promises; need `jspdf` and `jspdf-autotable`) |
+| `exportAllPdfs(options?, "files" \| "zip")` | Downloads every PDF layout of `exportable.pdf` (the array): one file each, or all in one ZIP |
+| `exportAs(format, options?)` | Exports in any format by name: `"csv"`, `"xlsx"`, `"json"` or `"pdf"` |
+| `getSelectedRows()` / `getSelectedRowIds()` | The selected row objects, or their ids |
+| `selectAll()` / `clearSelection()` | Selects every selectable row matching the search and filters, or clears the selection |
+| `addRow(row?, { index?, position? })` / `deleteRows(ids?)` | Add a row (returns its id) or delete rows by id (default: the selected ones; returns how many) ([6.54](#654-add-and-delete-rows)) |
 | `undo()` / `redo()` / `canUndo()` / `canRedo()` / `clearHistory()` | Undo history ([6.51](#651-undo-and-redo)) |
-| `addRow(row?, { index?, position? })` / `deleteRows(ids?)` | Add and delete rows ([6.54](#654-add-and-delete-rows)) |
-| `getState()` / `setState(partial)` / `resetState()` | The layout as data ([6.56](#656-remember-the-layout-statekey-getstate-setstate)) |
-| `expandRow(id)` / `collapseRow(id)` / `expandAllGroups()` / `collapseAllGroups()` | Openable rows and row groups ([6.53](#653-open-a-row-renderdetail-and-group-rows-groupby)) |
-| `autoSizeColumn(field)` / `autoSizeColumns()` | Fit to content ([6.57](#657-fit-a-column-to-its-content)) |
-| `getColumnGroups()` / `setColumnGroups(groups \| null)` / `setColumnOrder(fields \| null)` | Column order and groups ([6.45](#645-moving-columns-and-groups-and-moving-columns-in-and-out-of-groups)) |
-| `getSelectedRows()` | The selected row objects |
-| `getSelectedRowIds()` | The selected ids |
-| `selectAll()` | Selects every selectable row matching the search and filters |
-| `clearSelection()` | Clears the selection |
-| `refresh()` | Runs the last query again (`serverSide` only) |
+| `expandRow(id)` / `collapseRow(id)` | Opens or closes a row's detail panel (needs `renderDetail`) ([6.53](#653-open-a-row-renderdetail-and-group-rows-groupby)) |
+| `expandAllGroups()` / `collapseAllGroups()` | Opens or closes every row group (needs `groupBy`) |
+| `getColumnOrder()` / `setColumnOrder(fields \| null)` | The fields in their current order (hidden ones included); set a new order, or `null` for the order of `columns` ([6.45](#645-moving-columns-and-groups-and-moving-columns-in-and-out-of-groups)) |
+| `getColumnGroups()` / `setColumnGroups(groups \| null)` | The group of every column (`null` = none); move columns between groups |
+| `collapseColumnGroup(id)` / `expandColumnGroup(id)` / `getCollapsedColumnGroups()` | Collapse or expand a master header by its `groupId`, and read which ones are collapsed ([6.67](#667-collapsing-a-group-hidewhencollapsed-and-the-chevron)) |
+| `hideColumns(fields)` / `showColumns(fields)` | Hide columns, or show hidden ones again |
+| `deleteColumns(fields)` | Takes columns out of the grid like "Delete column" in the header menu (the row data stays; `resetState()` brings them back) |
+| `autoSizeColumn(field)` / `autoSizeColumns()` | Fit one column, or every visible column, to its content ([6.57](#657-fit-a-column-to-its-content)) |
+| `getState()` / `setState(partial)` / `resetState()` | The layout as data, apply a saved layout, or go back to the defaults ([6.56](#656-remember-the-layout-statekey-getstate-setstate)) |
+| `openChart(request?)` / `closeChart(id?)` | Open a chart (returns its id), or close one (no id: all of them) |
+| `getCharts()` / `setCharts(charts)` | The open charts as plain data you can save, and give them back later |
+
+Every method is typed on `DataGridApi<T>` (the full list with each comment is in the [API reference](/api/DataGridApi/)). A few examples, grouped by what you want to do:
+
+```tsx
+const api = useRef<DataGridApi<Employee> | null>(null);
+<DataGrid apiRef={api} rowSelection ... />
+
+// ---- read the data
+const filtered = api.current!.getRows();                    // everything matching the search and filters, in sort order
+const onScreen = api.current!.getRows("visible");           // the current page
+const picked   = api.current!.getRows("selected");          // the same as getSelectedRows()
+
+// ---- select
+api.current?.selectAll();
+api.current?.clearSelection();
+const ids = api.current!.getSelectedRowIds();               // [3, 8, 12]
+
+// ---- reload
+await api.current?.reload();                                // loadRows / serverSide: fetch again
+
+// ---- export (see 6.19 above for the options)
+api.current?.exportAs("xlsx", { scope: "selected", filename: "picked" });
+await api.current?.exportAllPdfs({ scope: "filtered" }, "zip");
+```
+
+```tsx
+// ---- columns
+api.current?.hideColumns(["salary", "phone"]);
+api.current?.showColumns(["phone"]);
+api.current?.deleteColumns(["notes"]);                       // like "Delete column" in the header menu
+api.current?.setColumnOrder(["name", "team", "salary"]);     // any fields you leave out go last
+const order = api.current!.getColumnOrder();                 // ["name", "team", "salary", "phone", ...]
+api.current?.setColumnOrder(null);                           // back to the order of `columns`
+api.current?.autoSizeColumns();
+
+// ---- master headers (column groups)
+api.current?.collapseColumnGroup("marks");
+api.current?.expandColumnGroup("marks");
+const closed = api.current!.getCollapsedColumnGroups();      // ["marks"]
+const groups = api.current!.getColumnGroups();               // { maths: "marks", english: "marks", name: null }
+api.current?.setColumnGroups({ ...groups, name: "marks" });  // move "name" into the "marks" group
+```
+
+```tsx
+// ---- charts
+const id = api.current!.openChart({ type: "bar", fields: ["maths", "english"], labelField: "name", rows: "filtered" });
+api.current?.closeChart(id);                                 // one chart
+api.current?.closeChart();                                   // every chart
+const saved = api.current!.getCharts();                      // plain data: JSON.stringify it, keep it
+api.current?.setCharts(saved);                               // open the saved charts again
+
+// ---- rows, undo, layout
+const newId = api.current!.addRow({ name: "New hire" }, { position: "start" });
+api.current?.deleteRows([newId!]);
+if (api.current?.canUndo()) api.current.undo();
+const view = api.current!.getState();                        // save it, give it to setState() later
+api.current?.resetState();
+```
+
+**A complete example: your own toolbar driven by `apiRef`.** Every button below calls one method. Nothing here is a grid prop, so the grid can sit anywhere in the page and the buttons anywhere else.
+
+```tsx
+import { useRef, useState } from "react";
+import { DataGrid, type ColumnDef, type DataGridApi } from "react-gridix";
+
+interface Student { id: number; name: string; class: string; maths: number; english: number }
+
+export function Marks({ rows, columns }: { rows: Student[]; columns: ColumnDef<Student>[] }) {
+  const api = useRef<DataGridApi<Student> | null>(null);
+  const [message, setMessage] = useState("");
+
+  // Read the rows the grid shows now (after search, filters and sort) and send them to your server
+  async function save() {
+    const list = api.current!.getRows();                              // every matching row, in the shown order
+    await fetch("/api/marks", { method: "POST", body: JSON.stringify(list) });
+    setMessage(`Saved ${list.length} rows`);
+  }
+
+  return (
+    <>
+      <div className="bar">
+        {/* selection */}
+        <button onClick={() => api.current?.selectAll()}>Select all</button>
+        <button onClick={() => api.current?.clearSelection()}>Clear</button>
+        <button onClick={() => setMessage(`${api.current!.getSelectedRowIds().length} selected`)}>Count</button>
+
+        {/* rows and undo */}
+        <button onClick={() => api.current?.addRow({ name: "New student" }, { position: "start" })}>Add</button>
+        <button onClick={() => api.current?.deleteRows()}>Delete selected</button>
+        <button disabled={!api.current?.canUndo()} onClick={() => api.current?.undo()}>Undo</button>
+
+        {/* columns */}
+        <button onClick={() => api.current?.hideColumns(["english"])}>Hide English</button>
+        <button onClick={() => api.current?.showColumns(["english"])}>Show English</button>
+        <button onClick={() => api.current?.autoSizeColumns()}>Fit columns</button>
+        <button onClick={() => api.current?.collapseColumnGroup("marks")}>Close "Marks"</button>
+
+        {/* charts */}
+        <button onClick={() => api.current?.openChart({ type: "bar", fields: ["maths", "english"], labelField: "name", rows: "filtered" })}>Chart</button>
+        <button onClick={() => api.current?.closeChart()}>Close charts</button>
+
+        {/* export */}
+        <button onClick={() => api.current?.exportXlsx({ scope: "selected", filename: "picked" })}>Excel</button>
+        <button onClick={() => api.current?.exportAs("json", { scope: "filtered" })}>JSON</button>
+
+        {/* layout and data */}
+        <button onClick={() => localStorage.setItem("layout", JSON.stringify(api.current!.getState()))}>Save layout</button>
+        <button onClick={() => api.current?.setState(JSON.parse(localStorage.getItem("layout") ?? "{}"))}>Load layout</button>
+        <button onClick={() => api.current?.resetState()}>Reset</button>
+        <button onClick={() => api.current?.reload()}>Reload</button>
+        <button onClick={save}>Save to server</button>
+        <span role="status">{message}</span>
+      </div>
+
+      <DataGrid apiRef={api} rows={rows} columns={columns} getRowId={(r) => r.id} rowSelection="multiple" undoRedo />
+    </>
+  );
+}
+```
+
+`apiRef.current` is `null` until the grid has drawn once, so read it inside event handlers and effects (as above), not while your component renders. A button that must follow the undo history (`disabled={!api.current?.canUndo()}`) only updates when your component re-renders; for a live undo button pass `onRowsChange` or keep your own state.
+
+**Run something when the grid is ready**, for example fit every column after the first load:
+
+```tsx
+useEffect(() => {
+  api.current?.autoSizeColumns();
+}, []);
+```
+
+**Save and restore the layout** (what a "views" menu does): `getState()` gives plain data, so it can go in `localStorage`, a database or the URL, and `setState` takes any part of it back.
+
+```tsx
+const view = api.current!.getState();                    // { columnOrder, columnWidths, hiddenColumns, sort, filters, pageSize, ... }
+api.current?.setState({ sort: [{ field: "maths", direction: "desc" }] });   // change one part only
+```
 
 **Sending the CSV somewhere else** (upload, email) instead of downloading:
 

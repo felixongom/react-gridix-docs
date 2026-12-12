@@ -1386,3 +1386,23 @@ h6,
 
 /* utilities go last so that `class="text-ink-faint"` wins over the rules above */
 @tailwind utilities;
+
+/* ---- React / Vue: parts that belong to one framework only ---- */
+/* data-fw="vue" is hidden unless Vue is selected, data-fw="react" unless React is (the default) */
+:root:not([data-framework="vue"]) [data-fw="vue"],
+:root[data-framework="vue"] [data-fw="react"] {
+  display: none;
+}
+/* "This page documents react-gridix": only shown while Vue is selected */
+.fw-note {
+  display: none;
+  margin: 0 0 18px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule-strong, #ccc);
+  border-left: 3px solid var(--accent, #cc0066);
+  border-radius: 4px;
+  font-size: 14px;
+}
+:root[data-framework="vue"] .fw-note {
+  display: block;
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { NavGroup, NavItem } from "../lib/types";
+import { useFramework } from "../lib/framework";
 
 const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
 const matches = (item: NavItem, q: string): boolean => item.title.toLowerCase().includes(q) || !!item.children?.some((c) => matches(c, q));
@@ -50,13 +51,16 @@ function Branch({ item, path, forceOpen }: { item: NavItem; path: string; forceO
 export function Sidebar({ nav }: { nav: NavGroup[] }) {
   const path = usePathname() ?? "";
   const [query, setQuery] = useState("");
+  // Only the groups of the selected framework (React or Vue) are listed
+  const framework = useFramework();
+  const shown = useMemo(() => nav.filter((g) => !g.framework || g.framework === framework), [nav, framework]);
 
   useEffect(() => {
     closeDrawer();
   }, [path]);
 
   const q = query.trim().toLowerCase();
-  const groups = useMemo(() => (q ? nav.map((g) => ({ ...g, items: g.items.filter((i) => matches(i, q)).map((i) => narrow(i, q)) })).filter((g) => g.items.length) : nav), [nav, q]);
+  const groups = useMemo(() => (q ? shown.map((g) => ({ ...g, items: g.items.filter((i) => matches(i, q)).map((i) => narrow(i, q)) })).filter((g) => g.items.length) : shown), [shown, q]);
 
   return (
     <>

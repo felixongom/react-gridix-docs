@@ -81,8 +81,8 @@ export const htmlToText = (html) =>
     .trim();
 
 /** A highlighted code block with its copy button (used by Markdown fences and by the demo sources). */
-export function codeBlockHtml(text, lang = "") {
-  const framework = frameworkOf(lang);
+export function codeBlockHtml(text, lang = "", tagFramework = true) {
+  const framework = tagFramework ? frameworkOf(lang) : null;
   const body = highlight(text, lang);
   return (
     `<div class="code"${lang ? ` data-lang="${escapeHtml(lang)}"` : ""}${framework ? ` data-framework="${framework}"` : ""}>` +
@@ -96,7 +96,7 @@ export function codeBlockHtml(text, lang = "") {
  * A Markdown converter.
  * @param {{ resolveHref?: (href: string) => ({ href: string | null, external?: boolean }) }} options
  */
-export function createMarkdown({ resolveHref } = {}) {
+export function createMarkdown({ resolveHref, tagFramework = true } = {}) {
   const marked = new Marked({
     gfm: true,
     renderer: {
@@ -109,7 +109,7 @@ export function createMarkdown({ resolveHref } = {}) {
       },
       // Code: highlighted, with a bar for the copy button
       code(token) {
-        return codeBlockHtml(token.text, (token.lang || "").split(/\s+/)[0]);
+        return codeBlockHtml(token.text, (token.lang || "").split(/\s+/)[0], tagFramework);
       },
       // Links inside the documentation point at the pages of the site; outside links open in a new tab
       link(token) {

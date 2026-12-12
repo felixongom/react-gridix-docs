@@ -10,9 +10,9 @@ export interface FrameworkInfo {
   install: string;
 }
 
-/** The frameworks of the documentation. To launch Vue: set `enabled: true` and add `vue` code blocks to the docs. */
+/** The frameworks of the documentation. Vue has its own pages (source/VUE.md, shown under "Vue" in the sidebar when Vue is selected). */
 export const FRAMEWORKS: FrameworkInfo[] = [
   { id: "react", label: "React", enabled: true, pkg: "react-gridix", install: "npm install react-gridix" },
-  { id: "vue", label: "Vue", enabled: false, pkg: "vue-gridix", install: "npm install vue-gridix" },
+  { id: "vue", label: "Vue", enabled: true, pkg: "vue-gridix", install: "npm install vue-gridix" },
 ];
 

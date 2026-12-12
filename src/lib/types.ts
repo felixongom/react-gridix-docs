@@ -18,7 +18,9 @@ export interface DocPageData {
   group: string;
   /** The file the text comes from: "DOCUMENTATION.md" or "README.md". */
   source: string;
-  kind: "doc" | "readme";
+  kind: "doc" | "readme" | "vue";
+  /** Which framework the page is about. */
+  framework: "react" | "vue";
   parent?: string;
   headings: Heading[];
   /** Ids of the demos shown on the page. */
@@ -39,6 +41,8 @@ export interface NavItem {
 export interface NavGroup {
   id: string;
   title: string;
+  /** Shown only when this framework is selected (no value: always). */
+  framework?: "react" | "vue";
   items: NavItem[];
 }
 

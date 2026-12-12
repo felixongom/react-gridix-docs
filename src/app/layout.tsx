@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <a className="skip-link" href="#main">
-          Skip to content
+          Skip to the content
         </a>
         <SiteHeader />
         {children}

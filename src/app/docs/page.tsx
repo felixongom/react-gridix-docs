@@ -15,9 +15,13 @@ export default function DocsIndex() {
     <main className="main" id="main">
       <article className="doc">
         <h1 className="page-title">Documentation</h1>
-        <div className="lead" dangerouslySetInnerHTML={{ __html: docs.introHtml }} />
+        <div className="lead" data-fw="react" dangerouslySetInnerHTML={{ __html: docs.introHtml }} />
+        <p className="lead" data-fw="vue">
+          vue-gridix is the Vue 3 version of react-gridix: the same grid, the same CSS, the same feature switches. Start with the Introduction below, or search for a topic.
+        </p>
         {docs.nav.map((g) => (
-          <section key={g.id} style={{ marginBottom: 36 }}>
+          // data-fw: the stylesheet shows the groups of the selected framework only
+          <section key={g.id} data-fw={g.framework} style={{ marginBottom: 36 }}>
             <h2 style={{ fontFamily: "var(--font-display)", fontSize: 24, margin: "0 0 10px" }}>{g.title}</h2>
             <ul className="group-list">
               {g.items.map((i) => (

@@ -91,7 +91,7 @@ function split(tokens, splitChildren = () => false) {
 
 const pages = {}; // slug -> page
 const order = []; // slugs in reading order
-const anchors = { doc: {}, readme: {} }; // heading id -> slug of the page that holds it
+const anchors = { doc: {}, readme: {}, vue: {} }; // heading id -> slug of the page that holds it
 const usedSlugs = new Set();
 
 /** A unique slug: the wanted one, with the section number added when it is already taken. */
@@ -116,7 +116,7 @@ function resolver(kind) {
     const id = hash === -1 ? "" : href.slice(hash + 1);
     const target = /DOCUMENTATION\.md$/.test(file) ? "doc" : /README\.md$/.test(file) ? "readme" : file === "" ? kind : null;
     if (target) {
-      const slug = id ? anchors[target][id] : target === "doc" ? "" : "guide/introduction";
+      const slug = id ? anchors[target][id] : target === "doc" ? "" : target === "vue" ? "vue/introduction" : "guide/introduction";
       if (id && !slug) return { href: `#${id}` };
       const page = slug ? `${BASE}/docs/${slug}/` : `${BASE}/docs/`;
       return { href: id ? `${page}#${id}` : page };
@@ -127,6 +127,8 @@ function resolver(kind) {
 }
 const mdDoc = createMarkdown({ resolveHref: resolver("doc") });
 const mdReadme = createMarkdown({ resolveHref: resolver("readme") });
+// The Vue guide: every code block shows (the Vue pages are only listed when Vue is selected, so no block is hidden by the framework switch)
+const mdVue = createMarkdown({ resolveHref: resolver("vue"), tagFramework: false });
 
 /* ------------------------------ building the pages ------------------------------ */
 
@@ -157,7 +159,9 @@ function addPage({ slug, title, group, kind, file, heading, tokens, pageDepth, p
     kind,
     parent,
     headings,
-    demos: demosFor(title),
+    framework: kind === "vue" ? "vue" : "react",
+    // Live demos run react-gridix, so the Vue pages have none
+    demos: kind === "vue" ? [] : demosFor(title),
     _tokens: shifted,
     html: "",
   };
@@ -166,15 +170,16 @@ function addPage({ slug, title, group, kind, file, heading, tokens, pageDepth, p
 }
 
 const nav = []; // [{ id, title, items: [{ title, href, slug, children? }] }]
-const navGroup = (id, title) => {
-  const g = { id, title, items: [] };
+const navGroup = (id, title, framework) => {
+  const g = { id, title, framework, items: [] };
   nav.push(g);
   return g;
 };
-const gStart = navGroup("start", "Getting started");
-const gGuide = navGroup("guide", "Guide");
-const gRef = navGroup("reference", "Reference");
-const gMore = navGroup("more", "More");
+const gStart = navGroup("start", "Getting started", "react");
+const gGuide = navGroup("guide", "Guide", "react");
+const gRef = navGroup("reference", "Reference", "react");
+const gMore = navGroup("more", "More", "react");
+const gVue = navGroup("vue", "Vue guide (vue-gridix)", "vue");
 
 // ---- DOCUMENTATION.md ----
 const docTokens = dropExcluded(lexFile("DOCUMENTATION.md"));
@@ -232,14 +237,35 @@ const readme = split(dropExcluded(lexFile("README.md")));
   }
 }
 
-// The order of reading follows the sidebar (guide pages after the getting-started pages)
-const navOrder = nav.flatMap((g) => g.items.flatMap((i) => [i.slug, ...(i.children ?? []).map((c) => c.slug)]));
+// ---- VUE.md (the Vue guide, one page per `##` section) ----
+const vueFile = path.join(repo, "VUE.md");
+if (fs.existsSync(vueFile)) {
+  const vue = split(dropExcluded(lexFile("VUE.md")));
+  usedSlugs.add("vue/introduction");
+  addPage({ slug: "vue/introduction", title: "Introduction", group: "vue", kind: "vue", file: "VUE.md", heading: null, tokens: vue.intro, pageDepth: 1 });
+  gVue.items.push({ title: "Introduction", href: "/docs/vue/introduction/", slug: "vue/introduction" });
+  for (const s of vue.sections) {
+    const slug3 = `vue/${slugifyPage(s.title)}`;
+    if (usedSlugs.has(slug3)) throw new Error(`[docs] two VUE.md sections give the same address: ${slug3}`);
+    usedSlugs.add(slug3);
+    addPage({ slug: slug3, title: s.title, group: "vue", kind: "vue", file: "VUE.md", heading: s.heading, tokens: s.tokens, pageDepth: 2 });
+    gVue.items.push({ title: s.title, href: `/docs/${slug3}/`, slug: slug3 });
+  }
+} else {
+  // No Vue guide: drop its (empty) group
+  nav.splice(nav.indexOf(gVue), 1);
+}
+
+// The order of reading follows the sidebar (guide pages after the getting-started pages). React and Vue are read separately.
+const orderOf = (fw) => nav.filter((g) => g.framework === fw).flatMap((g) => g.items.flatMap((i) => [i.slug, ...(i.children ?? []).map((c) => c.slug)]));
+const reactOrder = orderOf("react");
+const vueOrder = orderOf("vue");
 order.length = 0;
-order.push(...navOrder);
+order.push(...reactOrder, ...vueOrder);
 
 // ---- the html of every page (now that every anchor is known) ----
 for (const p of Object.values(pages)) {
-  const md = p.kind === "readme" ? mdReadme : mdDoc;
+  const md = p.kind === "vue" ? mdVue : p.kind === "readme" ? mdReadme : mdDoc;
   p.html = md.render(p._tokens);
   delete p._tokens;
 }
@@ -247,10 +273,12 @@ for (const p of Object.values(pages)) {
 const introHtml = mdDoc.render(intro);
 
 // previous and next page
-order.forEach((slug, i) => {
-  pages[slug].prev = i > 0 ? order[i - 1] : null;
-  pages[slug].next = i < order.length - 1 ? order[i + 1] : null;
-});
+for (const list of [reactOrder, vueOrder]) {
+  list.forEach((slug, i) => {
+    pages[slug].prev = i > 0 ? list[i - 1] : null;
+    pages[slug].next = i < list.length - 1 ? list[i + 1] : null;
+  });
+}
 
 const docsJson = {
   // The version shown in the footer is the one of the package installed from npm
@@ -275,8 +303,9 @@ for (const p of Object.values(pages)) {
   let m;
   while ((m = re.exec(p.html))) marks.push({ at: m.index, id: m[2], text: htmlToText(m[3]) });
   const slice = (from, to) => htmlToText(p.html.slice(from, to));
-  entries.push({ k: "doc", t: p.title, h: "", u: p.href, x: cap(slice(0, marks[0]?.at ?? p.html.length), 700) });
-  marks.forEach((mk, i) => entries.push({ k: "doc", t: p.title, h: mk.text, u: `${p.href}#${mk.id}`, x: cap(slice(mk.at, marks[i + 1]?.at ?? p.html.length), 700) }));
+  const label = p.framework === "vue" ? `Vue: ${p.title}` : p.title;
+  entries.push({ k: "doc", t: label, h: "", u: p.href, x: cap(slice(0, marks[0]?.at ?? p.html.length), 700) });
+  marks.forEach((mk, i) => entries.push({ k: "doc", t: label, h: mk.text, u: `${p.href}#${mk.id}`, x: cap(slice(mk.at, marks[i + 1]?.at ?? p.html.length), 700) }));
 }
 
 // API reference entries (read from api.json when it exists)
